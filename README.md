@@ -1,7 +1,8 @@
 # FER Real-Time Reliability
 
-Code, per-frame logs and computed metrics for the manuscript *Reliability-Oriented
-Evaluation of a Real-Time Facial Emotion Recognition System*.
+Code, per-frame logs and computed metrics for the manuscript *Towards
+Trustworthy Real-Time Facial Emotion Recognition: A Reliability-Oriented Evaluation
+Framework*.
 
 The pipeline fine-tunes a ResNet-50 on an eight-class AffectNet subset at three
 adaptation depths, runs it on webcam and recorded video, and evaluates the result
@@ -23,6 +24,10 @@ pip install -r requirements.txt
 CPU-only is sufficient. RetinaFace detection additionally requires
 `insightface` and `onnxruntime`, both listed in `requirements.txt`.
 
+**Checkpoint.** The video, FER2013 and Grad-CAM scripts need
+`checkpoints/resnet50_layer3_finetuned_best.pt`, which is not stored in this
+repository. The log-based analyses below need no checkpoint.
+
 ---
 
 ## Data
@@ -37,12 +42,12 @@ structure with `datasets/make_splits_from_labels_csv.py`.
 
 **FER2013**, used for cross-dataset evaluation only, never for training.
 <https://www.kaggle.com/datasets/msambare/fer2013>. Build the index with
-`datasets/make_fer2013_csv.py` after setting `FER2013_ROOT` inside it.
+`python datasets/make_fer2013_csv.py --root /path/to/fer2013`.
 
 **Video recordings** are not released. They contain identifiable facial imagery
-of the authors. Every number derived from them is reproducible from the
-per-frame logs in `results_P1/` and `results_P2/`, which contain the full
-softmax output for every frame.
+of the authors. The two-participant
+results are reproducible from the per-frame logs in `results_P1/` and `results_P2/`,
+which contain the full probability vector for every frame.
 
 ---
 
@@ -51,12 +56,12 @@ softmax output for every frame.
 ### Offline training and evaluation
 
 ```bash
-python -m experiments.run_offline_affectnet --data_dir /path/to/affectnet_subset --epochs 3
+python -m experiments.run_offline_affectnet --data_dir /path/to/affectnet_subset --mode layer3 --epochs 3 --out checkpoints
 ```
 
 Writes classification reports and confusion matrices to `results/reports/`.
-Three adaptation depths are compared: frozen backbone, Layer4+FC, and
-Layer3+Layer4+FC. The manuscript reports Layer3+Layer4+FC throughout,
+Three adaptation depths are compared, selected with `--mode frozen`,
+`--mode finetune` (Layer4+FC) and `--mode layer3` (Layer3+Layer4+FC). The manuscript reports Layer3+Layer4+FC throughout,
 checkpoint `resnet50_layer3_finetuned_best.pt`.
 
 ### Cross-dataset transfer to FER2013
@@ -85,8 +90,10 @@ have support in FER2013.
 ### Real-time scenarios, original single-participant pipeline
 
 ```bash
-python -m experiments.run_realtime_scenarios --detector haar      --smoothing none
-python -m experiments.run_realtime_scenarios --detector retinaface --smoothing hybrid
+python -m experiments.run_realtime_scenarios --detector haar --smoothing none \
+    --weights checkpoints/resnet50_layer3_finetuned_best.pt
+python -m experiments.run_realtime_scenarios --detector retinaface --smoothing hybrid \
+    --weights checkpoints/resnet50_layer3_finetuned_best.pt
 ```
 
 Writes `results/logs/*.csv` and `results/metrics/*.json`. This entry point
@@ -115,12 +122,13 @@ the manuscript. It differs from `run_realtime_scenarios` in three ways.
    vector by design, so reading PJ-L1 off its output makes PJ-L1 exactly twice
    the Label Flip Rate rather than a probability measurement.
 3. Frame-level accuracy is computed against reference labels derived from the
-   scripted transition point in `scenarios.json`, excluding a symmetric band of
-   `--margin` frames (default 15) around the change frame.
+   scripted transition point in `scenarios.json`, excluding `--margin`
+   frames (default 15) on each side of the change, 30 frames in total.
 
 `scenarios.json` holds, per scenario, the transition frame and the source and
 target expression. `change_frame` is expressed in frames, so 30 FPS with a
-change at the ten-second mark means 300. `run_all.py` prints each video's true
+change at the ten-second mark means 300. `participant_overrides` holds values that
+differ for one participant, such as frame 277 for P1 S6. `run_all.py` prints each video's true
 FPS on load.
 
 ### Paired significance testing
@@ -134,6 +142,25 @@ Contiguous 30-frame blocks, 2000 resamples, consecutive differences taken only
 within a block so that artificial transitions at block joins are excluded.
 Paired contrasts reuse the same resampled block indices for both methods.
 Writes `bootstrap_all.json`.
+
+### Log-based analyses
+
+These need only NumPy and pandas. They read the stored logs, so no model, GPU or
+video is required. Results go to `results/analysis/`.
+
+```bash
+python -m analysis.recompute_metrics     # rebuild metrics, summaries and LaTeX tables
+python -m analysis.temporal_sweep        # 35 configurations, Tables 14 to 17, Figure 7
+python -m analysis.live_calibration      # live calibration, Tables 36, 37 and 40
+python -m analysis.class_reweighting     # class-mix decomposition, Table 38
+```
+
+### Averaged Grad-CAM
+
+Table 6 and Figure 6. Needs both fine-tuned checkpoints and the video recordings.
+Run `python -m analysis.averaged_gradcam --help` for the full command. No video frame
+is saved, only averaged maps. `results/gradcam/gradcam_resnet50.py` produces
+single-image panels and shows the input block-averaged, so no face is identifiable.
 
 ---
 
@@ -150,10 +177,11 @@ Writes `bootstrap_all.json`.
 | `tools/` | calibration, temperature scaling, selective prediction, bootstrap, transition-frame helpers |
 | `interpretability/` | Grad-CAM |
 | `evaluate_fer2013.py` | cross-dataset evaluation, corrected |
+| `analysis/` | temporal sweep, live calibration, class reweighting, averaged Grad-CAM, shared functions |
 | `run_all.py` | unified two-participant processing |
 | `bootstrap_all.py` | paired moving-block bootstrap |
 | `scenarios.json` | transition frames and expression labels |
-| `results/` | offline reports, calibration, Grad-CAM, original real-time logs and metrics |
+| `results/` | offline reports, calibration, Grad-CAM script, analysis outputs, original real-time logs and metrics |
 | `results_P1/`, `results_P2/` | per-frame logs and metrics for the two-participant re-analysis |
 | `idap_*/` | parameter-sensitivity, window, confidence and transition sub-studies |
 
@@ -166,11 +194,11 @@ Each row of `results_P*/logs/<participant>_<scenario>_<method>.csv` is one frame
 | `frame` | zero-based frame index |
 | `face_detected` | 1 if the detector returned a face, else 0 |
 | `label` | emitted class index after smoothing, `-1` when no face was detected |
-| `confidence` | probability of the emitted class |
+| `confidence` | highest probability in the frame's stream. For Voting and Hybrid the emitted label can be another class, so calibration uses `p[label]` |
 | `p0` … `p7` | full probability vector for that frame, in class order |
 
-Because the probability vector is stored for every frame, every metric in the
-manuscript can be recomputed from these files alone without rerunning the model.
+Because the probability vector is stored for every frame, every
+two-participant metric in the manuscript can be recomputed from these files alone without rerunning the model.
 
 ---
 

@@ -1,0 +1,27 @@
+{
+  "live_class_mix": {
+    "neutral": 0.485838779956427,
+    "happy": 0.4081336238198983,
+    "sad": 0.05392156862745098,
+    "surprise": 0.052106027596223674,
+    "fear": 0.0,
+    "disgust": 0.0,
+    "anger": 0.0,
+    "contempt": 0.0
+  },
+  "affectnet_native": {
+    "accuracy": 0.6486186090822483,
+    "mean_confidence": 0.7269693985231604,
+    "gap": 0.07835078944091212
+  },
+  "affectnet_reweighted": {
+    "accuracy": 0.7646608668146055,
+    "mean_confidence": 0.7663231978641184,
+    "gap": 0.0016623310495128552
+  },
+  "live_video": {
+    "accuracy": 0.7921205519244735,
+    "mean_confidence": 0.7049106152832244,
+    "gap": -0.0872099366412491
+  }
+}

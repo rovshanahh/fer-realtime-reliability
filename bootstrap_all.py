@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Boundary-aware moving-block bootstrap, dort yontem icin, iki katilimci.
-Makalede tarif edilen yontemin aynisi: 30 karelik bitisik bloklar, ardisik
-farklar sadece blok icinde hesaplanir, bloklar arasi yapay gecisler haric."""
+"""Boundary-aware moving-block bootstrap for four methods and two participants.
+
+As described in the manuscript, blocks are 30 contiguous frames and consecutive
+differences are taken only within a block, so artificial transitions at block
+joins are excluded."""
 import numpy as np, pandas as pd, glob, json, os
 from collections import defaultdict
 
@@ -16,7 +18,7 @@ def load(csv):
 
 
 def stats_from_blocks(lab, prob, det, idx):
-    """idx: secilen blok baslangiclari. Metrikleri sadece blok icinden hesaplar."""
+    """Compute the metrics within blocks. idx holds the sampled block starts."""
     flips = pairs = 0
     pj_sum = pj_n = 0.0
     segs = []
@@ -72,7 +74,7 @@ for part, d in [("P1", "results_P1"), ("P2", "results_P2")]:
                 lo, hi, mu = ci(bs[:, j])
                 rows.append(dict(participant=part, scenario=s, method=m, metric=nm,
                                  estimate=pt[j], boot_mean=mu, lo=lo, hi=hi))
-        # ESLESTIRILMIS FARK: ayni bloklar, hybrid eksi digerleri
+        # Paired difference on the same blocks, hybrid minus each other method
         if "hybrid" in cache:
             n = len(cache["hybrid"][0]); starts = np.arange(0, n-B+1); k = max(1, n//B)
             rng = np.random.default_rng(SEED)
@@ -89,17 +91,17 @@ for part, d in [("P1", "results_P1"), ("P2", "results_P2")]:
                 paired.append(dict(participant=part, scenario=s, contrast=f"hybrid-{other}",
                                    mean_diff=float(dd.mean()), lo=float(lo), hi=float(hi),
                                    excludes_zero=bool(hi < 0 or lo > 0)))
-        print(f"  {part} {s} tamam", flush=True)
+        print(f"  {part} {s} done", flush=True)
 
 json.dump({"per_method": rows, "paired_LFR": paired}, open("bootstrap_all.json", "w"), indent=2)
 
 print("\n" + "="*84)
-print("ESLESTIRILMIS FARK, LFR (hybrid eksi digeri). Negatif = hybrid daha iyi.")
+print("PAIRED DIFFERENCE, LFR (hybrid minus other). Negative favours hybrid.")
 print("="*84)
-print(f'{"P":4}{"S":5}{"karsilastirma":18}{"ort. fark":>12}{"%95 CI":>26}{"sifiri disliyor":>18}')
+print(f'{"P":4}{"S":5}{"contrast":18}{"mean diff.":>12}{"95% CI":>26}{"excludes zero":>18}')
 for r in paired:
     print(f'{r["participant"]:4}{r["scenario"]:5}{r["contrast"]:18}{r["mean_diff"]:>12.4f}'
           f'{("[%.4f, %.4f]" % (r["lo"], r["hi"])):>26}'
-          f'{("EVET" if r["excludes_zero"] else "hayir"):>18}')
+          f'{("yes" if r["excludes_zero"] else "no"):>18}')
 n_ok = sum(r["excludes_zero"] for r in paired)
-print(f'\n{n_ok}/{len(paired)} karsilastirmada %95 guven araligi sifiri dislyor.')
+print(f'\nThe 95% interval excludes zero in {n_ok}/{len(paired)} contrasts.')

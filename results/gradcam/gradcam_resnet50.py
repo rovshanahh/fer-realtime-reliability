@@ -119,6 +119,12 @@ def get_preprocess(img_size=224):
 # ============================================================
 # Visualization utilities
 # ============================================================
+def block_average(pil_img, blocks=16):
+    """Coarse grayscale rendering, so no face is identifiable in saved figures."""
+    small = pil_img.convert("L").resize((blocks, blocks), Image.BOX)
+    return small.resize(pil_img.size, Image.NEAREST).convert("RGB")
+
+
 def overlay_cam(pil_img, cam, alpha=0.45):
     img = np.array(pil_img).astype(np.float32) / 255.0
     cam_img = Image.fromarray((cam * 255).astype(np.uint8))
@@ -161,6 +167,8 @@ def main():
     parser.add_argument("--target", default="pred", help="pred or class index")
     parser.add_argument("--img_size", type=int, default=224)
     parser.add_argument("--alpha", type=float, default=0.45)
+    parser.add_argument("--blocks", type=int, default=16,
+                        help="blocks per side in the displayed image, fewer hides more")
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -191,7 +199,9 @@ def main():
     cam, cam_prob = cam_engine(x, class_idx)
     cam_engine.remove_hooks()
 
-    overlay = overlay_cam(pil_img, cam, alpha=args.alpha)
+    # The map comes from the original image. Only the displayed image is coarse.
+    shown = block_average(pil_img, args.blocks)
+    overlay = overlay_cam(shown, cam, alpha=args.alpha)
 
     title = (
         f"Pred: {CLASS_NAMES[pred_idx]} (p={probs[pred_idx]:.3f}) | "
@@ -199,7 +209,7 @@ def main():
     )
 
     out_path = outdir / f"gradcam_{Path(args.image).stem}_{CLASS_NAMES[class_idx]}.png"
-    save_figure(pil_img, overlay, out_path, title)
+    save_figure(shown, overlay, out_path, title)
 
     print("Saved:", out_path)
     print("Top-3 predictions:")

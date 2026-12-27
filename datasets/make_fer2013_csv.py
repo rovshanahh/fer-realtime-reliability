@@ -1,31 +1,47 @@
-import os
-import csv
+"""List the FER2013 images of one split with their labels.
 
-FER2013_ROOT = "/Users/rovshanahaji-hasanli/Downloads/archive"
+    python datasets/make_fer2013_csv.py --root /path/to/fer2013
+
+The root folder must contain test/angry, test/happy and so on. Files are sorted,
+so the output is the same on every machine.
+"""
+import argparse
+import csv
+from pathlib import Path
 
 LABEL_MAP = {
-    "neutral":  0,
-    "happy":    1,
-    "sad":      2,
+    "neutral": 0,
+    "happy": 1,
+    "sad": 2,
     "surprise": 3,
-    "fear":     4,
-    "disgust":  5,
-    "angry":    6,
+    "fear": 4,
+    "disgust": 5,
+    "angry": 6,
 }
 
-split = "test"
-rows = []
 
-for emotion_folder, label_int in LABEL_MAP.items():
-    folder_path = os.path.join(FER2013_ROOT, split, emotion_folder)
-    for fname in os.listdir(folder_path):
-        if fname.endswith(".jpg") or fname.endswith(".png"):
-            rel_path = os.path.join(split, emotion_folder, fname)
-            rows.append({"path": rel_path, "label": label_int})
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", required=True, help="FER2013 folder")
+    ap.add_argument("--split", default="test")
+    ap.add_argument("--out", default="fer2013_test.csv")
+    args = ap.parse_args()
 
-with open("fer2013_test.csv", "w", newline="") as f:
-    writer = csv.DictWriter(f, fieldnames=["path", "label"])
-    writer.writeheader()
-    writer.writerows(rows)
+    rows = []
+    for emotion, label in LABEL_MAP.items():
+        folder = Path(args.root) / args.split / emotion
+        if not folder.is_dir():
+            raise SystemExit(f"Folder not found: {folder}")
+        for f in sorted(folder.iterdir()):
+            if f.suffix.lower() in (".jpg", ".png"):
+                rows.append((f"{args.split}/{emotion}/{f.name}", label))
 
-print(f"Done. {len(rows)} images written to fer2013_test.csv")
+    with open(args.out, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["path", "label"])
+        writer.writerows(rows)
+    print(f"{len(rows)} images written to {args.out}")
+
+
+if __name__ == "__main__":
+    main()

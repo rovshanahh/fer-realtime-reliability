@@ -15,3 +15,10 @@ results_backup_original/
 
 # Temporary test output
 test_run/
+
+# Local videos, never commit
+*.mov
+*.mp4
+*.avi
+*.m4v
+*.bundle
