@@ -218,6 +218,9 @@ two-participant metric in the manuscript can be recomputed from these files alon
 
 ## Licence and citation
 
+The code is released under the MIT licence, see `LICENSE`. The licence does not cover
+the trained model, AffectNet or FER2013.
+
 Please cite the manuscript when using this code or the released logs. The
 AffectNet and FER2013 datasets remain under the licences of their respective
 authors and are not redistributed here.
