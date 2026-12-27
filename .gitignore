@@ -22,3 +22,6 @@ test_run/
 *.avi
 *.m4v
 *.bundle
+
+# Model files, too large for the repository
+checkpoints/

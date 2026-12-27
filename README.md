@@ -79,6 +79,7 @@ retained, accuracy is 24.42% and Macro-F1 0.2308, and contempt accounts for
 has no such class. With the contempt logit masked before the arg-max, accuracy
 is 32.11% and Macro-F1 0.2813. Macro-F1 is averaged over the seven classes that
 have support in FER2013.
+The image list is in `fer2013_test.csv` and the output is in `fer2013_results.json`.
 
 > **Note on an earlier version of this script.** The version published before
 > this commit loaded `best_layer4_fc_affectnet_resnet50.pth` rather than the

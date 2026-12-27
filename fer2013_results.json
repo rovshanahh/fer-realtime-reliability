@@ -1,0 +1,14 @@
+{
+  "n_images": 7178,
+  "unmasked": {
+    "accuracy": 0.24421844524937308,
+    "macro_f1": 0.2308406134674545,
+    "contempt_predictions": 1285,
+    "contempt_share": 0.17901922541097798
+  },
+  "masked": {
+    "accuracy": 0.3211200891613263,
+    "macro_f1": 0.2812770353972318
+  },
+  "checkpoint": "checkpoints/resnet50_layer3_finetuned_best.pt"
+}
